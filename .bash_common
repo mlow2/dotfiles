@@ -1,11 +1,12 @@
 # ~/.bash_common
-# Universal interactive bash customizations. Sourced from ~/.bashrc.
-# Safe to commit and share across machines. Anything machine-specific
-# (CUDA paths, API tokens, hostnames) belongs in ~/.bash_secrets instead.
+# Universal interactive bash customizations. Sourced from the dotfiles-managed
+# block at the end of ~/.bashrc. Safe to commit and share across machines.
+# Anything machine-specific (conda, CUDA paths, API tokens, hostnames) belongs
+# in ~/.bashrc or ~/.bash_secrets instead.
 
 # ---------- bare-repo dotfiles alias ----------
-# The `dotfiles` alias is defined in ~/.bashrc so it loads even in shells that
-# do not source this file. Left here only as a usage reminder:
+# The `dotfiles` alias is defined in the managed block of ~/.bashrc so it loads
+# even in shells that do not source this file. Left here only as a usage reminder:
 #   dotfiles status / dotfiles add <file> / dotfiles commit / dotfiles push
 
 # ---------- clipboard ----------

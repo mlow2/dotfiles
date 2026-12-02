@@ -5,11 +5,12 @@
 # Bare-repo dotfiles deploy and update tool. CLI-driven with interactive
 # fallback. Idempotent: first run clones, later runs fetch + fast-forward.
 #
-# Shell-aware: the bash and zsh components are independent. The bash component
-# checks out the tracked rc files (.bashrc/.bash_common); the zsh component
-# only *appends a small guarded block* to your existing ~/.zshrc and never
-# tracks or overwrites it (a ~/.zshrc often holds machine-specific or private
-# setup that must not land in a public repo). Both wire up the `clip` command.
+# Shell-aware: the bash and zsh components are independent and work the same
+# way. Each checks out its tracked common file (.bash_common/.zsh_common) and
+# only *appends a small guarded block* to your existing ~/.bashrc or ~/.zshrc,
+# never tracking or overwriting it (an rc file often holds machine-specific or
+# private setup that must not land in a public repo). Both wire up the `clip`
+# command.
 #
 # Use --help for full usage.
 
@@ -22,9 +23,9 @@ BACKUP_ROOT="$HOME/.dotfiles_backup"
 TIMESTAMP="$(date +%Y%m%d-%H%M%S)"
 BACKUP_DIR="$BACKUP_ROOT/$TIMESTAMP"
 
-# Marker for the managed block we append to ~/.zshrc (idempotency).
-ZSH_BLOCK_BEGIN="# >>> dotfiles (managed) >>>"
-ZSH_BLOCK_END="# <<< dotfiles (managed) <<<"
+# Marker for the managed block we append to ~/.bashrc and ~/.zshrc (idempotency).
+RC_BLOCK_BEGIN="# >>> dotfiles (managed) >>>"
+RC_BLOCK_END="# <<< dotfiles (managed) <<<"
 
 # Include line we prepend to ~/.gitconfig; the common file is tracked, the
 # host file is not.
@@ -96,8 +97,10 @@ Components (any combination):
                  Needs nvim >= 0.10 (built-in gc commenting, no 'pastetoggle').
                  Coexists with --vim; neither touches the other's config.
   --tmux         .tmux.conf
-  --bash         .bashrc, .bash_common, .bash_secrets.example; clip; seeds
-                 ~/.bash_secrets. Does NOT touch ~/.zshrc.
+  --bash         .bash_common, .bash_secrets.example; appends a guarded block
+                 to ~/.bashrc (PATH for ~/.local/bin, the `dotfiles` alias,
+                 sources .bash_common); installs clip; seeds ~/.bash_secrets.
+                 Never tracks/overwrites ~/.bashrc. Does NOT touch ~/.zshrc.
   --zsh          .zsh_common; appends a guarded block to ~/.zshrc (PATH for
                  ~/.local/bin, the `dotfiles` alias, sources .zsh_common) and
                  installs clip. Never tracks/overwrites ~/.zshrc. Does NOT touch
@@ -134,8 +137,8 @@ Behavior:
     working-tree blob SHA against the target ref's blob. If they differ, the
     existing file is moved to ~/.dotfiles_backup/<timestamp>/ before the new
     version is restored. Nothing is ever overwritten silently. Untracked,
-    machine-owned files we append to (~/.zshrc, ~/.claude/settings.json) are
-    copied to the same backup dir first.
+    machine-owned files we append to (~/.bashrc, ~/.zshrc,
+    ~/.claude/settings.json) are copied to the same backup dir first.
   * Fails loudly when local HEAD has diverged from origin (e.g. unpushed
     + remote-altered history). Resolve manually with `dotfiles rebase`
     or `dotfiles log HEAD...origin/<branch>` before re-running.
@@ -456,9 +459,9 @@ install_tmux() {
 
 install_bash() {
     log "Component: bash"
+    install_localbin
 
-    local files=(.bashrc .bash_common .bash_secrets.example)
-    # Tolerate older repos that only track .bashrc.
+    local files=(.bash_common .bash_secrets.example)
     local resolved=()
     for f in "${files[@]}"; do
         if dotfiles cat-file -e "$TARGET_REF:$f" 2>/dev/null; then
@@ -467,12 +470,7 @@ install_bash() {
             warn "$f is not tracked in the repo at $TARGET_REF; skipping"
         fi
     done
-    if [ ${#resolved[@]} -eq 0 ]; then
-        die "No bash files are tracked in the repo. Nothing to install."
-    fi
-    checkout_files "${resolved[@]}"
-
-    install_localbin
+    [ ${#resolved[@]} -gt 0 ] && checkout_files "${resolved[@]}"
 
     # Seed ~/.bash_secrets from the tracked example on first install only.
     # Never overwrite a real ~/.bash_secrets that the user has customized.
@@ -484,27 +482,35 @@ install_bash() {
         chmod 600 "$HOME/.bash_secrets"
     fi
 
-    # Guarantee .bashrc sources .bash_common, even if the user's local
-    # .bashrc was kept (e.g. a distro default that isn't tracked).
-    if [ -f "$HOME/.bashrc" ] && ! grep -Fq '.bash_common' "$HOME/.bashrc"; then
-        log "Appending .bash_common sourcing line to ~/.bashrc"
-        cat >> "$HOME/.bashrc" <<'BASHRC_APPEND'
+    local brc="$HOME/.bashrc"
 
-# Added by dotfiles-bootstrap
-[ -f ~/.bash_common ] && . ~/.bash_common
-BASHRC_APPEND
+    if [ -f "$brc" ] && grep -Fq "$RC_BLOCK_BEGIN" "$brc"; then
+        log "~/.bashrc already has the dotfiles block; leaving it untouched."
+        return
+    fi
+    # ~/.bashrc used to be tracked. A copy left over from that era already
+    # sources .bash_common and sets PATH and the alias, so a block would only
+    # load .bash_common twice.
+    if [ -f "$brc" ] && grep -Fq '.bash_common' "$brc"; then
+        log "~/.bashrc already sources .bash_common (formerly tracked copy); leaving it untouched."
+        return
     fi
 
-    # Guarantee ~/.local/bin is on PATH (the tracked .bashrc already does this;
-    # this guards the case where a non-tracked .bashrc was kept).
-    if [ -f "$HOME/.bashrc" ] && ! grep -Fq '.local/bin' "$HOME/.bashrc"; then
-        log "Appending ~/.local/bin PATH line to ~/.bashrc"
-        cat >> "$HOME/.bashrc" <<'PATH_APPEND'
+    backup_file "$brc"
 
-# Added by dotfiles-bootstrap
-export PATH="$HOME/.local/bin:$PATH"
-PATH_APPEND
-    fi
+    cat >> "$brc" <<'BBLOCK'
+
+# >>> dotfiles (managed) >>>
+# Added by dotfiles-bootstrap - safe to remove this whole block.
+# Put repo-managed tools (clip, claude-statusline.sh) on PATH without dupes.
+case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH" ;; esac
+# Drive the bare dotfiles repo from anywhere in $HOME.
+alias dotfiles='git --git-dir=$HOME/.dotfiles.git --work-tree=$HOME'
+# Portable aliases, git helpers, prompt and highlighting.
+[ -r "$HOME/.bash_common" ] && . "$HOME/.bash_common"
+# <<< dotfiles (managed) <<<
+BBLOCK
+    log "Appended dotfiles block to ~/.bashrc (backup in $BACKUP_DIR)"
 }
 
 # zsh: never track or overwrite ~/.zshrc (it commonly holds machine-specific
@@ -526,7 +532,7 @@ install_zsh() {
         note "oh-my-zsh detected; appending the dotfiles block at the end (prompt/plugins untouched)."
     fi
 
-    if [ -f "$zrc" ] && grep -Fq "$ZSH_BLOCK_BEGIN" "$zrc"; then
+    if [ -f "$zrc" ] && grep -Fq "$RC_BLOCK_BEGIN" "$zrc"; then
         if grep -Fq '.zsh_common' "$zrc"; then
             log "~/.zshrc already has the dotfiles block; leaving it untouched."
             return
@@ -534,7 +540,7 @@ install_zsh() {
         # Block predates the .zsh_common component; splice the source line in
         # rather than appending a second block.
         backup_file "$zrc"
-        awk -v end="$ZSH_BLOCK_END" '
+        awk -v end="$RC_BLOCK_END" '
             $0 == end { print "[ -r \"$HOME/.zsh_common\" ] && source \"$HOME/.zsh_common\"" }
             { print }
         ' "$zrc" > "$zrc.dotfiles-tmp" && mv "$zrc.dotfiles-tmp" "$zrc"
