@@ -45,6 +45,45 @@ alias gdl='git show HEAD'
 # Overrides the oh-my-zsh glp (git log --pretty wrapper), which was unused.
 alias glp='git pull && git push'
 
+# ---------- gh ----------
+# Under ~/repos/<account>/ gh runs as <account>, like the includeIf rules in
+# ~/.gitconfig, and refuses elsewhere. Repos it creates are private.
+gh() {
+    case ${1:-help} in
+        auth|config|help|version|completion|alias|extension|--version|--help|-h)
+            command gh "$@"; return ;;
+    esac
+    local rel=${PWD#$HOME/repos/} acct token i
+    if [[ $rel == $PWD ]]; then
+        print -u2 "gh: only available under ~/repos/<account>/"; return 1
+    fi
+    acct=${rel%%/*}
+    token=$(command gh auth token --user "$acct" 2>/dev/null)
+    if [[ -z $token ]]; then
+        print -u2 "gh: account '$acct' is not logged in (gh auth login)"; return 1
+    fi
+    if [[ $1 == repo && $2 == (create|new) ]]; then
+        if (( $# < 3 )); then
+            print -u2 "gh: give a name or --source, the interactive form can create a public repo"; return 1
+        fi
+        if (( ${argv[(I)--public*]} + ${argv[(I)--internal*]} )); then
+            print -u2 "gh: only private repos are allowed"; return 1
+        fi
+        (( ${argv[(I)--private*]} )) || set -- "$@" --private
+    elif [[ $1 == repo && $2 == edit ]]; then
+        for (( i = 3; i <= $#; i++ )); do
+            case ${argv[i]} in
+                --visibility=private) ;;
+                --visibility)
+                    [[ ${argv[i+1]} == private ]] || { print -u2 "gh: only private repos are allowed"; return 1 } ;;
+                --visibility=*)
+                    print -u2 "gh: only private repos are allowed"; return 1 ;;
+            esac
+        done
+    fi
+    GH_TOKEN=$token command gh "$@"
+}
+
 # ---------- line editor ----------
 _zsh_src() {
     local f
