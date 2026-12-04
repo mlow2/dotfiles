@@ -23,6 +23,15 @@ if exists('g:neovide')
   vnoremap <D-v> <Cmd>call nvim_paste(getreg('+'), v:true, -1)<CR>
   cnoremap <D-v> <C-R>+
   tnoremap <D-v> <Cmd>call nvim_paste(getreg('+'), v:true, -1)<CR>
+  " Zoom, per https://github.com/neovide/neovide/discussions/2301
+  nnoremap <C-+> <Cmd>let g:neovide_scale_factor += 0.1<CR>
+  vnoremap <C-+> <Cmd>let g:neovide_scale_factor += 0.1<CR>
+  nnoremap <C-=> <Cmd>let g:neovide_scale_factor += 0.1<CR>
+  vnoremap <C-=> <Cmd>let g:neovide_scale_factor += 0.1<CR>
+  nnoremap <C--> <Cmd>let g:neovide_scale_factor -= 0.1<CR>
+  vnoremap <C--> <Cmd>let g:neovide_scale_factor -= 0.1<CR>
+  nnoremap <C-0> <Cmd>let g:neovide_scale_factor = 1.0<CR>
+  vnoremap <C-0> <Cmd>let g:neovide_scale_factor = 1.0<CR>
 endif
 
 " --- General ---
