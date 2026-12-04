@@ -1,0 +1,6 @@
+# Startup grid; hot-reloads while Neovide is open. 110 columns = ~105 text + line numbers.
+grid = "110x44"
+
+[font]
+normal = ["Comic Code"]
+size = 14.0

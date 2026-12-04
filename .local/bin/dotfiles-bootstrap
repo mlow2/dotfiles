@@ -93,7 +93,8 @@ Components (any combination):
   --all          Vim + Neovim + Tmux + (your login shell) + Git + Claude status line
                  + iTerm2 (macOS only) + Tridactyl (desktops only)
   --vim          .vimrc, ~/.vim plugin dirs, vim-commentary, vscode_vim.jsonc
-  --nvim         .config/nvim/init.vim, ~/.local/state/nvim dirs, vscode_vim.jsonc.
+  --nvim         .config/nvim/init.vim, .config/neovide/config.toml,
+                 ~/.local/state/nvim dirs, vscode_vim.jsonc.
                  Needs nvim >= 0.10 (built-in gc commenting, no 'pastetoggle').
                  Coexists with --vim; neither touches the other's config.
   --tmux         .tmux.conf
@@ -425,10 +426,10 @@ install_vim() {
 
 install_nvim() {
     log "Component: nvim"
-    mkdir -p "$HOME/.config/nvim" \
+    mkdir -p "$HOME/.config/nvim" "$HOME/.config/neovide" \
              "$HOME/.local/state/nvim/undodir" "$HOME/.local/state/nvim/tmp"
 
-    local files=(.config/nvim/init.vim)
+    local files=(.config/nvim/init.vim .config/neovide/config.toml)
     # vim2code lives in ~/.local/bin; pull it in too if available.
     if dotfiles cat-file -e "$TARGET_REF:.local/bin/vim2code" 2>/dev/null; then
         mkdir -p "$HOME/.local/bin"
