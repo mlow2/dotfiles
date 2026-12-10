@@ -39,6 +39,52 @@ if exists('g:neovide')
     execute 'nnoremap <D-' . s:n . '> <Cmd>' . s:n . 'tabnext<CR>'
     execute 'inoremap <D-' . s:n . '> <Cmd>' . s:n . 'tabnext<CR>'
   endfor
+  " Daily note: Neovide started with no file opens ~/notes/YYYY-MM-DD.md, and notes save themselves.
+  " A second window gets a scratch buffer instead, since two instances writing one file lose text.
+  lua << EOF
+  local notes = vim.fn.expand('~/notes')
+  local group = vim.api.nvim_create_augroup('daily_note', {})
+  local function is_note(buf)
+    return vim.api.nvim_buf_get_name(buf):find(notes .. '/', 1, true) == 1
+  end
+  vim.api.nvim_create_autocmd({ 'FocusLost', 'BufLeave', 'CursorHold', 'CursorHoldI', 'QuitPre', 'VimLeavePre' }, {
+    group = group,
+    callback = function()
+      for _, b in ipairs(vim.api.nvim_list_bufs()) do
+        if vim.bo[b].modified and is_note(b) then
+          vim.api.nvim_buf_call(b, function() vim.cmd('silent! update') end)
+        end
+      end
+    end,
+  })
+  vim.api.nvim_create_autocmd('SwapExists', {
+    group = group,
+    pattern = notes .. '/*',
+    callback = function()
+      local pid = vim.fn.swapinfo(vim.v.swapname).pid
+      if pid and pid > 0 and vim.api.nvim_get_proc(pid) then
+        vim.v.swapchoice = 'q'
+      end
+    end,
+  })
+  vim.api.nvim_create_autocmd('VimEnter', {
+    group = group,
+    nested = true,
+    callback = function()
+      if vim.fn.argc() > 0 or vim.api.nvim_buf_get_name(0) ~= ''
+          or vim.api.nvim_buf_line_count(0) > 1 or vim.fn.getline(1) ~= '' then
+        return
+      end
+      vim.fn.mkdir(notes, 'p')
+      pcall(vim.cmd.edit, vim.fn.fnameescape(notes .. '/' .. os.date('%Y-%m-%d') .. '.md'))
+      if is_note(0) then
+        vim.cmd('normal! G')
+      else
+        vim.notify("Today's note is open in another Neovide window; this is a scratch buffer.")
+      end
+    end,
+  })
+EOF
   " Zoom, per https://github.com/neovide/neovide/discussions/2301
   nnoremap <C-+> <Cmd>let g:neovide_scale_factor += 0.1<CR>
   vnoremap <C-+> <Cmd>let g:neovide_scale_factor += 0.1<CR>
