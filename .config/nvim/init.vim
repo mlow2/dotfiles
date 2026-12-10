@@ -60,6 +60,17 @@ autocmd FileType * setlocal formatoptions+=t
 " Manual reformat: select text in visual mode and press gq to re-wrap it to
 " textwidth. gqip re-wraps the current paragraph; gqq re-wraps the current line.
 
+" --- Spelling ---
+" On for prose only: ]s/[s jump, z= suggests, zg adds to the tracked word list below.
+set spelllang=en_us
+let s:spelladd = stdpath('config') . '/spell/en.utf-8.add'
+let &spellfile = s:spelladd
+" nvim reads only the compiled .spl, which is untracked; rebuild it after a pull or bootstrap.
+if filereadable(s:spelladd) && getftime(s:spelladd) > getftime(s:spelladd . '.spl')
+  silent execute 'mkspell! ' . fnameescape(s:spelladd)
+endif
+autocmd FileType markdown,text,gitcommit,tex setlocal spell
+
 " --- Paste ---
 " Nothing to configure: nvim handles bracketed paste natively, and
 " 'pastetoggle' was removed (E519), so the <F2> fallback is gone with it.
