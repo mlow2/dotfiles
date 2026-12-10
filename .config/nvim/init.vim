@@ -23,6 +23,22 @@ if exists('g:neovide')
   vnoremap <D-v> <Cmd>call nvim_paste(getreg('+'), v:true, -1)<CR>
   cnoremap <D-v> <C-R>+
   tnoremap <D-v> <Cmd>call nvim_paste(getreg('+'), v:true, -1)<CR>
+  " Browser-style tab keys for nvim tab pages; Cmd-N stays Neovide's New Window.
+  " Shifted brackets arrive as <D-{>/<D-}> or <D-S-[>/<D-S-]> depending on layout, so map both.
+  nnoremap <D-t> <Cmd>tabnew<CR>
+  inoremap <D-t> <Cmd>tabnew<CR>
+  for s:k in ['<D-{>', '<D-S-[>']
+    execute 'nnoremap ' . s:k . ' <Cmd>tabprevious<CR>'
+    execute 'inoremap ' . s:k . ' <Cmd>tabprevious<CR>'
+  endfor
+  for s:k in ['<D-}>', '<D-S-]>']
+    execute 'nnoremap ' . s:k . ' <Cmd>tabnext<CR>'
+    execute 'inoremap ' . s:k . ' <Cmd>tabnext<CR>'
+  endfor
+  for s:n in range(1, 9)
+    execute 'nnoremap <D-' . s:n . '> <Cmd>' . s:n . 'tabnext<CR>'
+    execute 'inoremap <D-' . s:n . '> <Cmd>' . s:n . 'tabnext<CR>'
+  endfor
   " Zoom, per https://github.com/neovide/neovide/discussions/2301
   nnoremap <C-+> <Cmd>let g:neovide_scale_factor += 0.1<CR>
   vnoremap <C-+> <Cmd>let g:neovide_scale_factor += 0.1<CR>
