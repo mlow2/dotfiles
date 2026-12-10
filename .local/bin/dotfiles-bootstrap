@@ -92,7 +92,8 @@ Usage:
 Components (any combination):
   --all          Vim + Neovim + Tmux + (your login shell) + Git + Claude status line
                  + iTerm2 (macOS only) + Tridactyl (desktops only)
-  --vim          .vimrc, ~/.vim plugin dirs, vim-commentary, vscode_vim.jsonc
+  --vim          .vimrc, .vim/spell/en.utf-8.add, ~/.vim plugin dirs,
+                 vim-commentary, vscode_vim.jsonc
   --nvim         .config/nvim/init.vim, .config/nvim/spell/en.utf-8.add,
                  .config/neovide/config.toml,
                  ~/.local/state/nvim dirs, vscode_vim.jsonc.
@@ -401,7 +402,7 @@ install_localbin() {
 # ---------- components ----------
 install_vim() {
     log "Component: vim"
-    mkdir -p "$HOME/.vim/undodir" "$HOME/.vim/tmp" "$HOME/.vim/pack/tpope/start"
+    mkdir -p "$HOME/.vim/undodir" "$HOME/.vim/tmp" "$HOME/.vim/spell" "$HOME/.vim/pack/tpope/start"
 
     if [ ! -d "$HOME/.vim/pack/tpope/start/vim-commentary/.git" ]; then
         log "Cloning vim-commentary plugin"
@@ -411,7 +412,7 @@ install_vim() {
         log "vim-commentary already installed; skipping clone"
     fi
 
-    local files=(.vimrc)
+    local files=(.vimrc .vim/spell/en.utf-8.add)
     # vim2code lives in ~/.local/bin; pull it in too if available.
     if dotfiles cat-file -e "$TARGET_REF:.local/bin/vim2code" 2>/dev/null; then
         mkdir -p "$HOME/.local/bin"

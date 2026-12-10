@@ -35,6 +35,31 @@ if exists('&pastetoggle')
   set pastetoggle=<F2>
 endif
 
+" --- Spelling ---
+" On everywhere; in code the syntax limits it to comments and strings.
+" ]s/[s jump, z= suggests, zg adds to the tracked word list below.
+" Only where vim has +spell and its runtime ships the English list, so no
+" machine prompts to download one (vim-tiny has neither).
+if has('spell')
+  set spelllang=en_us
+  let &spell = !empty(globpath(&runtimepath, 'spell/en.utf-8.spl', 0, 1))
+  let s:spelladd = expand('~/.vim/spell/en.utf-8.add')
+  let &spellfile = s:spelladd
+  " vim reads only the compiled .spl, which is untracked; rebuild it after a pull or bootstrap.
+  if filereadable(s:spelladd) && getftime(s:spelladd) > getftime(s:spelladd . '.spl')
+    silent! execute 'mkspell! ' . fnameescape(s:spelladd)
+  endif
+  autocmd BufWinEnter * if &buftype !=# '' | setlocal nospell | endif
+  if exists('##TerminalOpen')
+    autocmd TerminalOpen * unlet! b:scratch_text | setlocal nospell filetype=
+  endif
+endif
+" Unsaved scratch buffers count as plain text; naming one on save re-detects its type.
+autocmd VimEnter,BufEnter * if @% ==# '' && &buftype ==# '' && &filetype ==# ''
+      \ | let b:scratch_text = 1 | setlocal filetype=text | endif
+autocmd BufWritePost * if exists('b:scratch_text') && @% !=# ''
+      \ | unlet b:scratch_text | filetype detect | endif
+
 " --- Search ---
 set ignorecase              " Case-insensitive search...
 set smartcase               " ...unless uppercase letters are used
