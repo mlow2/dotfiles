@@ -69,7 +69,13 @@ let &spellfile = s:spelladd
 if filereadable(s:spelladd) && getftime(s:spelladd) > getftime(s:spelladd . '.spl')
   silent execute 'mkspell! ' . fnameescape(s:spelladd)
 endif
-autocmd FileType markdown,text,gitcommit,tex setlocal spell
+autocmd FileType * let &l:spell = index(['markdown', 'text', 'gitcommit', 'tex'], &filetype) >= 0
+" Unsaved scratch buffers count as plain text; naming one on save re-detects its type.
+autocmd VimEnter,BufEnter * if @% ==# '' && &buftype ==# '' && &filetype ==# ''
+      \ | let b:scratch_text = 1 | setlocal filetype=text | endif
+autocmd BufWritePost * if exists('b:scratch_text') && @% !=# ''
+      \ | unlet b:scratch_text
+      \ | let &l:filetype = luaeval("vim.filetype.match({ buf = 0 }) or 'text'") | endif
 
 " --- Paste ---
 " Nothing to configure: nvim handles bracketed paste natively, and
