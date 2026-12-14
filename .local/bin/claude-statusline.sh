@@ -85,8 +85,8 @@ vlen() { printf '%s' "$1" | perl -CS -ne 's/\e\[[0-9;]*m//g; print length'; }
 line="${cyan}${base}${rst}"
 [ -n "$name" ] && line+="${sep}${ylw}${name}${rst}"
 [ -n "$branch" ] && line+="${sep}${grn}${branch}${rst}"
-line+="${sep}${mag}${model}${rst}"
-[ -n "$effort" ] && line+=" ${dim}(${effort})${rst}"
+case "$(printf '%s' "$model" | tr '[:upper:]' '[:lower:]')" in *"($effort)"*) effort= ;; esac
+line+="${sep}${mag}${model}${effort:+ ($effort)}${rst}"
 if [ -n "$ctx" ]; then
   (( ctxsize == 0 )) && ctxsize=200000
   line+="${sep}$(build_bar "$ctx") ${ctx}% of $(( ctxsize / 1000 ))k"
