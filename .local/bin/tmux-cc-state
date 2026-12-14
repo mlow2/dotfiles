@@ -91,7 +91,7 @@ sid= tp= agent= bg=false
 [ -t 0 ] || input=$(cat)
 if [ -n "$input" ]; then
   IFS=$us read -r sid tp agent bg <<EOF
-$(printf '%s' "$input" | jq -r '[.session_id // "", .transcript_path // "", .agent_id // "", (any(.background_tasks[]?; .status == "running") | tostring)] | join("\u001f")')
+$(printf '%s' "$input" | jq -r '[.session_id // .conversationId // "", .transcript_path // .transcriptPath // "", .agent_id // "", ((any(.background_tasks[]?; .status == "running") or (.fullyIdle == false)) | tostring)] | join("\u001f")')
 EOF
 fi
 

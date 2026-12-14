@@ -23,20 +23,25 @@ input=$(cat)
 # (read/IFS splitting would collapse them) and spaces in values are preserved.
 # One read per line keeps this working on macOS's bash 3.2 (no mapfile).
 fields=$(printf '%s' "$input" | jq -r '
+  ((.quota // {} | to_entries | map(.value | select(type == "object" and (.disabled != true) and (.remaining_fraction | type == "number"))) | min_by(.remaining_fraction)) // null) as $q |
   .workspace.current_dir // .cwd // "",
-  .session_name // "",
+  .session_name // .conversation_title // "",
   .model.display_name // .model.id // "?",
-  .effort.level // "",
+  .effort.level // .model.effort // "",
   ((.context_window.used_percentage // -1) | round | if . < 0 then "" else tostring end),
   (.context_window.context_window_size // 0 | tostring),
   ((.rate_limits.five_hour.used_percentage // -1) | round | if . < 0 then "" else tostring end),
   (.rate_limits.five_hour.resets_at // 0 | tostring),
   ((.rate_limits.seven_day.used_percentage // -1) | round | if . < 0 then "" else tostring end),
-  (.rate_limits.seven_day.resets_at // 0 | tostring)
+  (.rate_limits.seven_day.resets_at // 0 | tostring),
+  (if $q then (((1 - $q.remaining_fraction) * 100) | round | tostring) else "" end),
+  (if $q and ($q.reset_in_seconds | type == "number") then ($q.reset_in_seconds | round | tostring) else "0" end),
+  (.terminal_width // 0 | tostring)
 ')
 { IFS= read -r dir; IFS= read -r name; IFS= read -r model; IFS= read -r effort
   IFS= read -r ctx;  IFS= read -r ctxsize
-  IFS= read -r u5;   IFS= read -r u5reset; IFS= read -r u7; IFS= read -r u7reset; } <<< "$fields"
+  IFS= read -r u5;   IFS= read -r u5reset; IFS= read -r u7; IFS= read -r u7reset
+  IFS= read -r qpct; IFS= read -r qreset_in; IFS= read -r twidth; } <<< "$fields"
 
 base=${dir##*/}
 branch=$(git -C "$dir" rev-parse --abbrev-ref HEAD 2>/dev/null)
@@ -105,6 +110,17 @@ elif [ -n "$u7" ]; then
   usage="${dim}wk${rst} $(usage_color "$u7")${u7}%${rst}"
   rtime=$(fmt_reset "$u7reset" "%a %-l:%M%p")
   [ -n "$rtime" ] && usage+=" ${dim}(${rtime})${rst}"
+elif [ -n "$qpct" ]; then
+  usage="${dim}quota${rst} $(usage_color "$qpct")${qpct}%${rst}"
+  if (( qreset_in > 0 )); then
+    qepoch=$(( $(date +%s) + qreset_in ))
+    if (( qreset_in >= 86400 )); then
+      rtime=$(fmt_reset "$qepoch" "%a %-l:%M%p")
+    else
+      rtime=$(fmt_reset "$qepoch" "%-l:%M%p")
+    fi
+    [ -n "$rtime" ] && usage+=" ${dim}(${rtime})${rst}"
+  fi
 fi
 
 if [ -n "$usage" ]; then
@@ -113,7 +129,11 @@ if [ -n "$usage" ]; then
   # columns narrower than the $COLUMNS it exports (it truncates/corrupts rows
   # that reach the real edge), so keep the line inside that budget.
   reserve=4
-  cols=${COLUMNS:-$(tput cols 2>/dev/null)}; cols=${cols:-80}
+  if (( twidth > 0 )); then
+    cols=$twidth
+  else
+    cols=${COLUMNS:-$(tput cols 2>/dev/null)}; cols=${cols:-80}
+  fi
   pad=$(( cols - reserve - $(vlen "$line") - $(vlen "$usage") ))
   (( pad < 1 )) && pad=1
   line+=$(printf '%*s' "$pad" '')"$usage"
